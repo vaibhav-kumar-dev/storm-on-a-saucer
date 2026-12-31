@@ -96,7 +96,7 @@ The page has a web app manifest and icons, so a phone's browser can add it to th
 - All bricks share one plastic shader and are drawn as instances. A picture of the valley is about 700,000 to 850,000 triangles in roughly 200 draw calls.
 - The sea is a grid of round studs. Each one has a height and a speed and pulls its neighbours, so waves run, break on the shore and freeze.
 - The game measures how fast it draws and picks the picture quality that fits the computer. You can also choose it yourself in the settings.
-- The same files also run as an artifact inside Claude. There, people answer whatever you write to them, and the builder on the clouds plans what you describe. On this page they use their own lines and the ready plans.
+- The same files also run as an artifact inside Claude. There, people answer whatever you write to them, and the builder on the clouds plans what you describe. In the GitHub version they use their own lines and the ready plans.
 
 ## Run it yourself
 
