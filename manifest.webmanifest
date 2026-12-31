@@ -1,0 +1,36 @@
+{
+  "name": "Storm on a saucer",
+  "short_name": "Storm on a saucer",
+  "description": "Fly a copper steam kettle over a valley of toy bricks on a giant saucer. Pour the weather, build, race, sail and ride a chili dragon.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#a9dbf6",
+  "theme_color": "#58aeea",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+/* lands.js: more than one land. Only one is awake at a time and it always sits at the middle of the world.
+   The others stand far away in the haze. Half way through a flight the world is moved so that the new land becomes the middle. */
+const WAYS = { pan: -1.1, bowl: 2.93 }, FAR = 236, GATE_R = 42.5, lands = { scene: null, valley: { g: new THREE.Group, x: 0, z: 0, gates: [] }, pan: { g: new THREE.Group, x: cos(WAYS.pan) * FAR, z: sin(WAYS.pan) * FAR, gates: [] }, bowl: { g: new THREE.Group, x: cos(WAYS.bowl) * FAR, z: sin(WAYS.bowl) * FAR, gates: [] } }, LANDS = ['valley', 'pan', 'bowl'], trip = { on: 0, t: 0, T: 8.4, k: 0, to: '' };
+const wayOf = (l, to) => WAYS[l === 'valley' ? to === 'bowl' ? 'bowl' : 'pan' : l], gateAt = (l = here, to) => { const s = l === 'valley' ? 1 : -1, a = wayOf(l, to); return [cos(a) * GATE_R * s, sin(a) * GATE_R * s] }; // each far land has one ring here and one there
+
+/* ---------- each land keeps its own ground, heights and fields while you are away ---------- */
+const GRIDS = () => ({ GROUND, KIND, BUSY, WALK, FLOOR, TOP, GROUND_AT, lampPix, ...F });
+function stash(l) { const S = lands[l].grid ||= {}, G = GRIDS(); for (const k in G) S[k] ? S[k].set(G[k]) : S[k] = G[k].slice(); S.TOPC = TOPC.slice(); S.rivers = [...RIVERS] }
+function unstash(l) { const S = lands[l].grid, G = GRIDS(); for (const k in G) G[k].set(S[k]); for (let i = 0; i < TOPC.length; i++) TOPC[i] = S.TOPC[i]; RIVERS.clear(); for (const [n, h] of S.rivers) RIVERS.set(n, h); topChanged(); U.uLamp.value.needsUpdate = true; map.t = 9; fieldClock = 1 }
+function blank() { GROUND.fill(-99); KIND.fill(0); BUSY.fill(0); WALK.fill(0); FLOOR.fill(-99); TOP.fill(-9); TOPC.fill(''); GROUND_AT.fill(0); lampPix.fill(0); RIVERS.clear(); for (const k in F) F[k].fill(0) }
+function setFar(l, far) { // a land in the haze is drawn without studs, flowers and shadows
+  for (const o of lands[l].g.children) { const u = o.userData; if (u.fine) o.visible = !far; if (u.coarse) o.visible = far; if (far) { if (u.cs == null) { u.cs = o.castShadow; o.castShadow = false } } else if (u.cs != null) { o.castShadow = u.cs; u.cs = null } } lands[l].far = far;
+}
+function place(l) { const c = lands[l]; for (const k of LANDS) lands[k].g.position.set(lands[k].x - c.x, 0, lands[k].z - c.z) }
+
+/* ---------- the golden ring you fly through ---------- */
+function makeGate(l, to) {
+  const A = wayOf(l, to), blue = to === 'bowl' || l === 'bowl', GOLD = blue ? ['#5fc6f2', '#d8f3ff', '#ffffff', '#2f7fe0'] : ['#ffc93c', '#ffe39a', '#e2334a', '#3f6fe0'];
+  const G = new THREE.Group, t = new Toy, R = 5.6; t.put(new THREE.TorusGeometry(R, .46, 12, 60), 0, 0, 0, GOLD[0]).put(new THREE.TorusGeometry(R + .62, .2, 8, 60), 0, 0, 0, GOLD[1]).put(new THREE.TorusGeometry(R - .55, .16, 8, 60), 0, 0, 0, GOLD[1]); const s = new Toy; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, c = ['#e2334a', '#2f9e74', '#ffffff', '#3f6fe0'][i % 4]; s.ball(.3, cos(a) * R, sin(a) * R, .42, c, { seg: 8, sz: .5 }).ball(.3, cos(a) * R, sin(a) * R, -.42, c, { seg: 8, sz: .5 }) } for (const x of [-1, 0, 1]) { const a = -PI / 2 + x * .34; s.cyl(.05, .05, 1.2, cos(a) * (R + .9), sin(a) * (R + .9) - .9, 0, '#ffd35c', { seg: 6 }).ball(.34, cos(a) * (R + .9), sin(a) * (R + .9) - 1.1, 0, ['#ff6fa0', '#ffc62b', '#2fae9f'][x + 1], { seg: 10 }) }
+  const ring = t.mesh(COPPER), gems = s.mesh(TOY, false), film = new THREE.Mesh(new THREE.CircleGeometry(R - .5, 40), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: U.uTime, n: U.uNoise, k: { value: 0 }, lin: sky.lin, sea: { value: blue ? 1 : 0 } }, vertexShader: 'varying vec2 q; void main(){ q = position.xy / 5.1; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }', fragmentShader: 'uniform sampler2D n; uniform float t, k, lin, sea; varying vec2 q; void main(){ float r = length( q ), a = atan( q.y, q.x ); float s = texture2D( n, vec2( a * .318 + t * .05 + r * .3, r * .5 - t * .09 ) ).r; vec3 c = mix( vec3( 1., .78, .25 ), vec3( 1., .42, .55 ), smoothstep( .35, .65, s ) ); c = mix( c, mix( vec3( .25, .75, .95 ), vec3( .75, .97, 1. ), smoothstep( .35, .65, s ) ), sea ); float f = smoothstep( .38, .62, s ) * .5 + pow( r, 5. ) * .5; gl_FragColor = vec4( lin > .5 ? pow( c, vec3( 2.2 ) ) * 1.5 : c, f * .62 * k ); }' }));
+  film.renderOrder = 6; G.add(ring, gems, film); const [x, z] = gateAt(l, to); G.position.set(x, 13.4, z); G.rotation.y = PI / 2 - A; lands[l].g.add(G); lands[l].gates.push({ g: G, film, x, z, y: 13.4, to, a: A, blue }); G.visible = false; return G;
+}
+const gateOpen = () => !!lands.pan.made, gateNear = () => lands[here].gates.find(g => g.near);
+function stepGate(dt) { for (const g of lands[here].gates) stepRing(g, dt) }
+function stepRing(g, dt) { // it rises to the height of the kettle, turns a little and shines when you come close
+  const d = hypot(ket.x - g.x, ket.z - g.z), near = 1 - ease(9, 26, d); g.k = damp(g.k || 0, race.on ? 0 : 1, race.on ? 3 : 1.2, dt); g.g.visible = g.k > .02; g.g.scale.setScalar(g.k); g.y = damp(g.y, hero.on && hypot(hero.x - g.x, hero.z - g.z) < 30 ? 21 : near > .02 ? clamp(ket.y + .4, 13, 26) : 13.4, 1.6, dt); g.g.position.y = g.y + sin(U.uTime.value * 1.1) * .35; g.g.rotation.z += dt * (.12 + near * .5); g.film.material.uniforms.k.value = (.55 + near * .45) * ease(5, 17, hypot(camPos.x - g.x, camPos.y - g.g.position.y, camPos.z - g.z)); g.near = d < 11 && !hero.on;
+  if (any() < dt * (3 + near * 14)) { const a = any() * TAU; spray.star.add({ x: g.x - sin(g.a) * cos(a) * 5.6, y: g.g.position.y + sin(a) * 5.6, z: g.z + cos(g.a) * cos(a) * 5.6, vx: 0, vy: 1, vz: 0, life: 1, s: .4, ry: 0, rx: 0, c: dye(g.blue ? '#bfeeff' : '#ffe08a') }) }
+  if (play.on && !hero.on && !trip.on && !race.on && g.k > .9 && d < 4.6 && abs(ket.y - g.g.position.y) < 6.5 && !cam.show) { const out = (ket.vx * g.x + ket.vz * g.z) / GATE_R; if (out > 4) leaveFor(g.to) } // flown through it, outwards
+}
+
+/* ---------- the flight ---------- */
+function leaveFor(to) {
+  if (trip.on || !lands[to] || !lands[here].gates.some(g => g.to === to) || !play.on || hero.on || play.lid) return; if (dragon.ride) getOff(); setPour(false); if (build.open) toggleBuild(false); if (play.mix) toggleMix(false); if (photo.on) return; const g = lands[here].gates.find(g => g.to === to); ket.goal = null; cam.show = null; Object.assign(trip, { on: 1, t: 0, to, of: here, half: 0, from: [ket.x, ket.y, ket.z], v0: [ket.vx, ket.vz], g: [g.x, g.g.position.y, g.z] }); document.body.classList.add('flying'); setSpeed(1); $('wish').hidden = true; mark3d.g.visible = false; $('toast').classList.remove('in'); sfx.whoosh(); setHud();
+}
+const bez = (a, b, c, d, t) => { const u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d };
+function tripStep(dt) { // a curve from here, through the ring, over the clouds, to the rim of the other land
+  const T = trip, k = ket, O = lands[T.to], A = lands[T.of]; T.t += dt; const u = clamp(T.t / T.T), w = u * u * (3 - 2 * u) * .82 + u * .18, dx = O.x - A.x, dz = O.z - A.z, ox = T.half ? -dx : 0, oz = T.half ? -dz : 0, e = gateAt(T.to, T.of), L = hypot(dx, dz) || 1, ux = dx / L, uz = dz / L; const P = [T.from[0], T.g[0] + ux * 58, dx + e[0] - ux * 60, dx + e[0] + ux * 21], Q = [T.from[2], T.g[2] + uz * 58, dz + e[1] - uz * 60, dz + e[1] + uz * 21], Y = [T.from[1], T.g[1] + 9, 27, 11];
+  const x = bez(...P, w) + ox, z = bez(...Q, w) + oz, y = bez(...Y, w); k.vx = (x - k.x) / max(dt, 1e-4); k.vz = (z - k.z) / max(dt, 1e-4); k.x = x; k.z = z; k.y = y; k.yV = 0; k.lift = 0; cam.hold = 0; T.k = damp(T.k, 1 - ease(.8, 1, u), 2.2, dt); if (!CALM) for (let i = 0; i < 2; i++) if (any() < T.k * dt * 60) { const f = 14 + any() * 30, q = (any() - .5) * 34; spray.star.add({ x: k.x + ux * f - uz * q, y: k.y + (any() - .3) * 18, z: k.z + uz * f + ux * q, vx: -ux * 18, vy: 0, vz: -uz * 18, life: .7, s: .5, ry: 0, rx: 0, c: dye('#ffffff') }) }
+  if (!T.half && w > .5) { T.half = 1; crossOver(T.to) } if (u >= 1) { T.on = 0; T.half = 0; k.vx *= .4; k.vz *= .4; document.body.classList.remove('flying'); arriveAt(here) }
+}
+function crossOver(to) { // the middle of the world moves to the other land; everything in the air moves with it
+  const from = here, dx = lands[to].x - lands[from].x, dz = lands[to].z - lands[from].z; clearMagic(); stash(from); if (from === 'valley') { lands.valley.folk = crumbs.slice(); lands.valley.limbs = { ...limbs }; lands.valley.quest = play.q; lands.valley.next = play.next } else lands[from].folk = crumbs.slice(); U.uSea.value.y = 0; document.body.classList.remove('deep');
+  here = to; world = lands[to].g; unstash(to); crumbs.length = 0; crumbs.push(...lands[to].folk); if (lands[to].limbs) Object.assign(limbs, lands[to].limbs); place(to); setFar(from, true); setFar(to, false); for (const o of [ket, cam]) for (const [a, b] of [['x', dx], ['z', dz], ['fx', dx], ['fz', dz]]) if (o[a] != null) o[a] -= b; for (const k in spray) for (const p of spray[k].L) { p.x -= dx; p.z -= dz } aim.x = ket.x; aim.z = ket.z; now.x = ket.x; now.z = ket.z;
+  play.q = null; play.wisher = null; setWish(); talk.who = null; $('talk').hidden = true; valley.stay = 0; if (to === 'pan') enterPan(); else if (to === 'bowl') enterSea(); else { for (const k in front) front[k] = 0; play.q = lands.valley.quest || null; play.next = play.q ? 0 : 1.2 } document.body.classList.toggle('away', to !== 'valley'); map.base = null;
+}
+function clearMagic() { // things made by magic do not travel
+  const S = mixes; for (const a of S.art) { a.kit.drop(world); for (const [n, h, w] of a.old) { TOP[n] = h; WALK[n] = w } } S.art.length = 0; for (const m of S.minis) WALK[cell(m.x, m.z)] = 1; S.minis.length = 0; for (let i = 0; i < 10; i++) S.mini.hide(i); S.twister = null; S.funnel.m.visible = false; for (const b of S.balloons) { b.t = -1; b.m.visible = false } for (const p of loose.L) earn(p.worth, 0, true); loose.L.length = 0; for (let i = 0; i < 90; i++) loose.m.hide(i); loose.was = 0; S.veil = 0; S.rockets.length = 0; bow.on = 0; bow.still = 0; parts.bow.m.count = 0; for (const k of kites) { k.who = null; k.k = 0; k.m.visible = k.l.visible = false } topChanged();
+}
+function arriveAt(l) {
+  sfx.find(); if (l === 'valley') { setWish(); toast('home', 'Back home', 'The valley waited for you.'); for (const q of queue) if (q.home) q.t = max(q.t, 4.4) } else if (l === 'bowl') landedSea(); else landed(); dirty(); setHud();
+}
+function openGate(quiet) { // the ring appears once people trust you
+  if (lands.pan.made) return; makePan(); makeGate('valley', 'pan'); makeGate('pan', 'valley'); if (!quiet) { const [x, z] = gateAt('valley'); showOff(x, 11, z, 30, 6); toast('ring', 'A golden ring!', 'Fly through it. It leads to another land, far over the clouds.'); sfx.rainbow(); play.gate = 1; dirty() }
+}
